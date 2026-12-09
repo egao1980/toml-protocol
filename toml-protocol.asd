@@ -1,7 +1,7 @@
 (defsystem "toml-protocol"
   :version "0.1.0"
   :description "CLOS TOML encode/decode protocol for cl-stack; implements serdes-protocol :toml"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("encoding-protocol" "serdes-protocol")
   :properties (:cl-repo (:ci (:with ("toml-backend-tomlet"))))
