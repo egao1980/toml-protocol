@@ -88,6 +88,7 @@
     (toml-error (e) (error e))
     (error (e)
       (error 'toml-parse-error
+             :cause e
              :message (format nil "TOML parse failed: ~A" e)))))
 
 (defmethod backend-encode ((backend tomlet-backend) value &key stream)
@@ -100,6 +101,7 @@
     (toml-error (e) (error e))
     (error (e)
       (error 'toml-encode-error
+             :cause e
              :message (format nil "TOML encode failed: ~A" e)))))
 
 (defun use-tomlet-backend ()
