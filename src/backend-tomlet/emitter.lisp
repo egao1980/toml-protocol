@@ -90,8 +90,8 @@ and U+007F) escaped. A surrogate code point has no TOML form."
   "VALUE in TOML float syntax: inf, -inf, nan, or digits with a fraction and
 an optional e exponent, read back as the same float."
   (cond
-    ((/= value value) (write-string "nan" stream))
-    ((> (abs value) most-positive-long-float)
+    ((tomlet/float-utils:float-nan-p value) (write-string "nan" stream))
+    ((tomlet/float-utils:float-infinity-p value)
      (write-string (if (plusp value) "inf" "-inf") stream))
     (t
      ;; Printed in its own format, so no exponent marker but e appears.

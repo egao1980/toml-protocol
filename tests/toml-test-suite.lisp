@@ -41,7 +41,8 @@ files-toml-1.0.0."
       octets)))
 
 (defun nan-p (x)
-  (and (floatp x) (/= x x)))
+  ;; No arithmetic on NaN: comparisons trap on x86-64 SBCL.
+  (tomlet/float-utils:float-nan-p x))
 
 (defun same-value-p (a b)
   "A and B are the same decoded TOML value."
@@ -57,7 +58,7 @@ files-toml-1.0.0."
      (and (vectorp b) (not (stringp b))
           (= (length a) (length b))
           (every #'same-value-p a b)))
-    ((nan-p a) (nan-p b))
+    ((or (nan-p a) (nan-p b)) (and (nan-p a) (nan-p b)))
     ((floatp a)
      (and (floatp b) (= a b) (= (float-sign a) (float-sign b))))
     ((integerp a) (eql a b))
