@@ -1,20 +1,33 @@
 (in-package #:toml-backend-tomlet)
 
 (defun %bare-key-p (key)
+  "KEY can be written bare: ASCII A-Z a-z 0-9 _ - only (TOML 1.0)."
   (and (plusp (length key))
        (every (lambda (c)
-                (or (alphanumericp c) (char= c #\_) (char= c #\-)))
+                (or (char<= #\a c #\z) (char<= #\A c #\Z) (char<= #\0 c #\9)
+                    (char= c #\_) (char= c #\-)))
               key)))
 
 (defun %emit-escaped (string stream)
+  "STRING's characters for a basic string: control characters (below U+0020,
+and U+007F) escaped. A surrogate code point has no TOML form."
   (loop for c across string
+        for code = (char-code c)
         do (case c
              (#\" (write-string "\\\"" stream))
              (#\\ (write-string "\\\\" stream))
-             (#\Newline (write-string "\\n" stream))
-             (#\Return (write-string "\\r" stream))
+             (#\Backspace (write-string "\\b" stream))
              (#\Tab (write-string "\\t" stream))
-             (t (write-char c stream)))))
+             (#\Newline (write-string "\\n" stream))
+             (#\Page (write-string "\\f" stream))
+             (#\Return (write-string "\\r" stream))
+             (t (cond ((or (< code #x20) (= code #x7F))
+                       (format stream "\\u~4,'0X" code))
+                      ((<= #xD800 code #xDFFF)
+                       (error 'toml-encode-error
+                              :message (format nil "surrogate U+~4,'0X has no TOML form"
+                                               code)))
+                      (t (write-char c stream)))))))
 
 (defun %emit-key (key stream)
   (let ((s (if (stringp key) key (string-downcase (string key)))))
@@ -73,6 +86,22 @@
       stream))
     (t nil)))
 
+(defun %emit-float (value stream)
+  "VALUE in TOML float syntax: inf, -inf, nan, or digits with a fraction and
+an optional e exponent, read back as the same float."
+  (cond
+    ((/= value value) (write-string "nan" stream))
+    ((> (abs value) most-positive-long-float)
+     (write-string (if (plusp value) "inf" "-inf") stream))
+    (t
+     ;; Printed in its own format, so no exponent marker but e appears.
+     (let ((*read-default-float-format* (let ((format (type-of value)))
+                                          (if (member format '(short-float single-float double-float long-float))
+                                              format
+                                              'double-float)))
+           (*print-readably* nil))
+       (write-string (substitute #\e #\E (prin1-to-string value)) stream)))))
+
 (defun %emit-scalar (value stream)
   (cond
     ((%emit-datetime value stream) t)
@@ -84,8 +113,7 @@
      (%emit-escaped value stream)
      (write-char #\" stream))
     ((integerp value) (princ value stream))
-    ((floatp value) (let ((*read-default-float-format* 'double-float))
-                      (princ value stream)))
+    ((floatp value) (%emit-float value stream))
     ((and (vectorp value) (not (stringp value)))
      (write-char #\[ stream)
      (loop for i from 0 below (length value)
@@ -120,7 +148,17 @@
           do (when (plusp i) (write-char #\. o))
              (%emit-key key o))))
 
-(defun %emit-table (table stream path)
+(defvar *written* nil
+  "Something is already written: a header gets a blank line before it.")
+
+(defun %emit-header (stream path array-item-p)
+  (when *written* (terpri stream))
+  (format stream (if array-item-p "[[~A]]~%" "[~A]~%") (%dotted path))
+  (setf *written* t))
+
+(defun %emit-table (table stream path &optional header-written-p)
+  "Write TABLE, at key PATH (NIL: the root). HEADER-WRITTEN-P: the caller wrote
+its [[PATH]] header (an array-of-tables item)."
   (let ((scalars nil)
         (tables nil)
         (aots nil))
@@ -133,40 +171,37 @@
     (setf scalars (nreverse scalars)
           tables (nreverse tables)
           aots (nreverse aots))
-    (when (and path (or scalars (and (null tables) (null aots))))
-      (format stream "[~A]~%" (%dotted path)))
+    (when (and path (not header-written-p)
+               (or scalars (and (null tables) (null aots))))
+      (%emit-header stream path nil))
     (dolist (pair scalars)
       (%emit-key (car pair) stream)
       (write-string " = " stream)
       (%emit-inline (cdr pair) stream)
-      (terpri stream))
-    (when (and scalars (or tables aots))
-      (terpri stream))
+      (terpri stream)
+      (setf *written* t))
     (dolist (pair tables)
-      (let ((child-path (append path (list (car pair)))))
-        (when (or path scalars)
-          (terpri stream))
-        (%emit-table (cdr pair) stream child-path)))
+      (%emit-table (cdr pair) stream (append path (list (car pair)))))
     (dolist (pair aots)
-      (loop for item across (cdr pair)
-            do (format stream "[[~A]]~%"
-                       (%dotted (append path (list (car pair)))))
-               (%emit-table item stream nil)
-               (terpri stream)))))
+      (let ((item-path (append path (list (car pair)))))
+        (loop for item across (cdr pair)
+              do (%emit-header stream item-path t)
+                 (%emit-table item stream item-path t))))))
 
 (defun emit-toml (value stream)
-  (cond
-    ((hash-table-p value)
-     (%emit-table value stream nil))
-    ((and (consp value) (every #'consp value))
-     (let ((ht (make-hash-table :test #'equal)))
-       (dolist (pair value)
-         (setf (gethash (if (stringp (car pair))
-                            (car pair)
-                            (string-downcase (string (car pair))))
-                        ht)
-               (cdr pair)))
-       (%emit-table ht stream nil)))
-    (t
-     (error 'toml-encode-error
-            :message "TOML encode wants a table (hash-table or alist)"))))
+  (let ((*written* nil))
+    (cond
+      ((hash-table-p value)
+       (%emit-table value stream nil))
+      ((and (consp value) (every #'consp value))
+       (let ((ht (make-hash-table :test #'equal)))
+         (dolist (pair value)
+           (setf (gethash (if (stringp (car pair))
+                              (car pair)
+                              (string-downcase (string (car pair))))
+                          ht)
+                 (cdr pair)))
+         (%emit-table ht stream nil)))
+      (t
+       (error 'toml-encode-error
+              :message "TOML encode wants a table (hash-table or alist)")))))

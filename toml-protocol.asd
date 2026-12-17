@@ -1,5 +1,5 @@
 (defsystem "toml-protocol"
-  :version "0.1.0"
+  :version "0.2.0"
   :description "CLOS TOML encode/decode protocol for cl-stack; implements serdes-protocol :toml"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -9,6 +9,7 @@
   :pathname "src"
   :components ((:file "package")
                (:file "conditions")
+               (:file "limits")
                (:file "protocol")
                (:file "serdes"))
   :in-order-to ((test-op (test-op "toml-protocol/tests"))))
@@ -18,6 +19,7 @@
   :pathname "tests"
   :serial t
   :components ((:file "package")
+               (:file "toml-test-suite")
                (:file "protocol-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)

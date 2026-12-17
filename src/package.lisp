@@ -4,7 +4,18 @@
   (:export #:toml-error
            #:toml-parse-error
            #:toml-encode-error
+           #:toml-limit-error
+           #:toml-parse-limit-error
+           #:toml-limit-error-limit
+           #:toml-limit-error-value
            #:toml-error-message
+           #:toml-error-cause
+
+           #:*toml-max-depth*
+           #:*toml-max-key-segments*
+           #:*toml-max-number-length*
+           #:*toml-max-input-length*
+           #:check-source-limits
 
            #:*toml-backend*
            #:toml-backend
