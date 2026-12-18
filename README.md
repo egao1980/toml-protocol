@@ -5,7 +5,7 @@ CLOS TOML encode/decode for [cl-stack](https://github.com/egao1980/cl-stack). Sa
 | System | Role |
 |--------|------|
 | `toml-protocol` | Generics, conditions, `encode` / `decode`, serdes `:toml` |
-| `toml-backend-tomlet` | **Default** — [Tomlet 0.1.2](https://github.com/egao1980/tomlet) or later for decoding, including nested arrays of tables and supplementary Unicode escapes on ABCL. The emitter lives here. |
+| `toml-backend-tomlet` | **Default** — [Tomlet 0.1.3](https://github.com/egao1980/tomlet) or later for decoding, including negative exponents, nested arrays of tables and supplementary Unicode escapes on ABCL. The emitter lives here. |
 
 Nick `stack-toml`. Load the backend so `*toml-backend*` is bound.
 

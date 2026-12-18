@@ -1,5 +1,5 @@
 (defsystem "toml-protocol"
-  :version "0.2.2"
+  :version "0.2.3"
   :description "CLOS TOML encode/decode protocol for cl-stack; implements serdes-protocol :toml"
   :author "Nikolai Matiushev"
   :license "MIT"
