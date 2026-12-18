@@ -111,9 +111,20 @@ lt = 07:32:00
                       "a" (vector (table "ß" (table "x" 1))))))
     (ok (same-value-p value (decode (encode value))))))
 
-(deftest toml-encode-surrogate-refused
-  (ok (signals (encode (table "s" (string (code-char #xD800))))
-               'toml-encode-error)))
+(deftest toml-supplementary-character
+  (let* ((text (encoding-protocol:code-point-string #x1F4A9))
+         (value (table text text)))
+    (ok (same-value-p value (decode "\"\\U0001F4A9\" = \"\\U0001F4A9\"")))
+    (ok (same-value-p value (decode-octets (encode-to-octets value))))))
+
+(deftest toml-surrogate-refused
+  (dolist (escape '("\\uD800" "\\uDC00" "\\uD800\\uDC00"))
+    (ok (signals (decode (format nil "s = \"~A\"" escape)) 'toml-parse-error)))
+  ;; CCL cannot construct a surrogate character.
+  (dolist (code '(#xD800 #xDC00))
+    (let ((char (code-char code)))
+      (when char
+        (ok (signals (encode (table "s" (string char))) 'toml-encode-error))))))
 
 ;;; #3: decode limits.
 
