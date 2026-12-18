@@ -86,26 +86,19 @@ files-toml-1.0.0."
     (error () nil)
     (storage-condition () nil)))
 
-(defparameter *known-valid-failures*
-  '(;; tomlet rejects [[arr.a.b]] under [[arr]] (toml-protocol#5).
-    "valid/inline-table/key-dotted-07.toml")
-  "Valid cases that do not round-trip because of a backend bug. A fix there
-makes the test fail until the entry goes.")
+(defun check-toml-cases (kind expected-count agrees-p)
+  (let* ((cases (toml-test-cases kind))
+         (failures (remove-if agrees-p cases)))
+    (ok (= expected-count (length cases)))
+    (ok (null failures)
+        (format nil "~d of ~d ~a cases agree~@[, failures: ~{~a~^, ~}~]"
+                (- (length cases) (length failures)) (length cases) kind failures))))
 
 (deftest toml-test-valid-cases
-  (let* ((cases (toml-test-cases "valid"))
-         (bad (remove-if #'valid-case-agrees-p cases)))
-    (ok (= 205 (length cases)))
-    (ok (equal bad *known-valid-failures*)
-        (format nil "~d of ~d agree; not: ~{~a~^, ~}"
-                (- (length cases) (length bad)) (length cases) bad))))
+  (check-toml-cases "valid" 205 #'valid-case-agrees-p))
 
 (deftest toml-test-invalid-cases
-  (let* ((cases (toml-test-cases "invalid"))
-         (bad (remove-if #'invalid-case-agrees-p cases)))
-    (ok (= 474 (length cases)))
-    (ok (null bad) (format nil "~d of ~d agree; not: ~{~a~^, ~}"
-                           (- (length cases) (length bad)) (length cases) bad))))
+  (check-toml-cases "invalid" 474 #'invalid-case-agrees-p))
 
 (deftest toml-test-depth-never-overcounted
   ;; DECODE's depth limit never rejects a document as deep as the limit.
