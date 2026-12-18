@@ -10,8 +10,9 @@
 
 (defun %emit-escaped (string stream)
   "STRING's characters for a basic string: control characters (below U+0020,
-and U+007F) escaped. A surrogate code point has no TOML form."
-  (loop for c across string
+and U+007F) escaped. Reject unpaired surrogates."
+  (loop for i from 0 below (length string)
+        for c = (char string i)
         for code = (char-code c)
         do (case c
              (#\" (write-string "\\\"" stream))
@@ -23,6 +24,13 @@ and U+007F) escaped. A surrogate code point has no TOML form."
              (#\Return (write-string "\\r" stream))
              (t (cond ((or (< code #x20) (= code #x7F))
                        (format stream "\\u~4,'0X" code))
+                      ;; A supplementary character takes two string positions on ABCL.
+                      ((and (= char-code-limit #x10000)
+                            (<= #xD800 code #xDBFF)
+                            (< (1+ i) (length string))
+                            (<= #xDC00 (char-code (char string (1+ i))) #xDFFF))
+                       (write-char c stream)
+                       (write-char (char string (incf i)) stream))
                       ((<= #xD800 code #xDFFF)
                        (error 'toml-encode-error
                               :message (format nil "surrogate U+~4,'0X has no TOML form"
