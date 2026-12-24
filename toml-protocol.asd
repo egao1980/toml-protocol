@@ -15,7 +15,7 @@
   :in-order-to ((test-op (test-op "toml-protocol/tests"))))
 
 (defsystem "toml-protocol/tests"
-  :depends-on ("toml-protocol" "toml-backend-tomlet" "tomlet" "datetime-protocol" "rove")
+  :depends-on ("toml-protocol" "toml-backend-tomlet" "tomlet" "datetime-protocol" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
